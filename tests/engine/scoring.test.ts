@@ -130,6 +130,15 @@ describe('scoreCohort', () => {
     expect(s.projection.bestRate).toBeCloseTo(10);
   });
 
+  it('never projects a finish earlier than the critical path allows', () => {
+    // Waiting clients still need 4–8 days in B plus 3 in C, however fast the team works.
+    const c = steadyCohort(50, 30, T, 20, { deadlineBd: T + 33, originalDeadlineBd: T + 33 });
+    const s = scoreCohort(c, T);
+    expect(s.projection.pathBoundBd).toBeCloseTo(11);
+    expect(s.projection.bdNeeded).toBeGreaterThanOrEqual(11);
+    expect(s.projection.bestFinishBd - T).toBeGreaterThanOrEqual(11);
+  });
+
   it('marks a stage infeasible when the downstream path no longer fits', () => {
     const c = steadyCohort(10, 30, T, 300, { deadlineBd: T + 2, originalDeadlineBd: T + 2 });
     const s = scoreCohort(c, T);

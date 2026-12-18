@@ -151,6 +151,8 @@ export interface CohortScore {
     /** Best sustained rate observed for the bottleneck stage, clients / business day. */
     bestRate: number;
     bestFinishBd: number;
+    /** Critical-path floor: the longest remaining path among live open clients, business days. */
+    pathBoundBd: number;
   };
   data: {
     stall: boolean;

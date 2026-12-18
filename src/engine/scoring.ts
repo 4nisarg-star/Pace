@@ -202,6 +202,8 @@ export function scoreCohort(
   let enrolled = 0;
   let completed = 0;
   let atRisk = 0;
+  /** Longest expected remaining path among live (non-stale) open clients. */
+  let pathBoundBd = 0;
   const n = cohort.arrival.length;
   for (let c = 0; c < n; c++) {
     const arr = cohort.arrival[c];
@@ -227,6 +229,7 @@ export function scoreCohort(
       staleBy[cs]++;
       continue;
     }
+    if (leftInStage + downstream[cs] > pathBoundBd) pathBoundBd = leftInStage + downstream[cs];
     wip[cs]++;
     for (let s = cs; s < S; s++) remaining[s]++;
   }
@@ -303,17 +306,19 @@ export function scoreCohort(
   const adjusted = applyUrgency(pace, urgency);
 
   /* ---- Projection -------------------------------------------------------- */
+  // A projection can never beat the critical path: however fast the team
+  // works, the slowest live client still needs its remaining steps.
   let bdNeeded = NaN;
   let bestRate = 0;
   if (b) {
-    bdNeeded = b.actualRate > 0 ? b.remaining / b.actualRate + b.downstreamBd : Infinity;
+    bdNeeded = b.actualRate > 0 ? Math.max(b.remaining / b.actualRate + b.downstreamBd, pathBoundBd) : Infinity;
     const W = 10;
     for (let d = cohort.openBd + W; d <= visible; d++) {
       const r = countBetween(idx, b.index, d - W, d) / W;
       if (r > bestRate) bestRate = r;
     }
   }
-  const bestNeeded = b && bestRate > 0 ? b.remaining / bestRate + b.downstreamBd : Infinity;
+  const bestNeeded = b && bestRate > 0 ? Math.max(b.remaining / bestRate + b.downstreamBd, pathBoundBd) : Infinity;
 
   /* ---- 7. Data quality ---------------------------------------------------- */
   let stallDays = 0;
@@ -456,6 +461,7 @@ export function scoreCohort(
       slackBd: bdRemaining - bdNeeded,
       bestRate,
       bestFinishBd: t + bestNeeded,
+      pathBoundBd,
     },
     data: { stall, stallDays, spike, spikeBd, spikeCount },
     finalStretch,

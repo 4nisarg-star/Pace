@@ -183,7 +183,7 @@ function randomSpec(rand: () => number, campaignId: string, kind: string, i: num
 
   // Archetypes: most cohorts are fine or a little behind; a few are in trouble.
   const r = rand();
-  const archetype = r < 0.6 ? 'healthy' : r < 0.86 ? 'tight' : r < 0.95 ? 'vendor' : 'crisis';
+  const archetype = r < 0.64 ? 'healthy' : r < 0.88 ? 'tight' : r < 0.96 ? 'vendor' : 'crisis';
   const size = Math.round(clamp(Math.exp(Math.log(420) + 1.0 * (rand() * 2 - 1) * 1.6), 25, 4200));
   // Timelines run 110–320 business days (≈ 5–15 months), comfortably longer
   // than the ~46 business-day milestone path.
@@ -331,7 +331,7 @@ export interface Portfolio {
   specs: Record<string, CohortSpec>;
 }
 
-export function buildPortfolio(seed = 2026): Portfolio {
+export function buildPortfolio(seed = 2031): Portfolio {
   const rand = rng(seed);
   const campaigns: CampaignSpec[] = CAMPAIGNS.map((c) => {
     const used = new Set<string>();

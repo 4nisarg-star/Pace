@@ -61,3 +61,18 @@ describe('synthetic portfolio', () => {
     expect([...scores.values()].some((s) => s.status === 'low-signal')).toBe(true);
   });
 });
+
+describe('flag rate across seeds', () => {
+  it('averages inside the 15–25% target band over 12 independent portfolios', () => {
+    const rates: number[] = [];
+    for (let seed = 3000; seed < 3012; seed++) {
+      const scores = buildPortfolio(seed).cohorts.map((c) => scoreCohort(c, TODAY_BD));
+      const active = scores.filter((s) => s.status !== 'complete').length;
+      const flagged = scores.filter((s) => s.status === 'yellow' || s.status === 'orange' || s.status === 'red').length;
+      rates.push(flagged / active);
+    }
+    const mean = rates.reduce((a, x) => a + x, 0) / rates.length;
+    expect(mean).toBeGreaterThan(0.15);
+    expect(mean).toBeLessThan(0.25);
+  });
+});
