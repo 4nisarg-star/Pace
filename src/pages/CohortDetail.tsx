@@ -8,6 +8,7 @@ import { DataBadges, Empty, PaceBand, ScoreMeter, Section, StatusBadge, Tile } f
 import { TIER_ACTION, fmtNum, fmtPct, fmtRate, fmtScore, fmtSlack } from '../ui/format';
 import { useHistory } from '../ui/history';
 import { Icon } from '../ui/Icon';
+import { useLogic } from '../ui/view';
 import { Thread } from './Thread';
 
 const OWNER_LABEL = { internal: 'Team', vendor: 'Vendor', client: 'Client' } as const;
@@ -17,7 +18,8 @@ export default function CohortDetail({ id }: { id: string }) {
   const c = store.cohortById.get(id);
   const s = store.scores.get(id);
   const overrides = store.state.overrides[id] ?? {};
-  const hist = useHistory(c, store.state.asOfBd, 60, 1, store.config, overrides, true);
+  const logic = useLogic();
+  const hist = useHistory(logic ? c : undefined, store.state.asOfBd, 60, 1, store.config, overrides, true);
 
   if (!c || !s) {
     return (
@@ -50,7 +52,7 @@ export default function CohortDetail({ id }: { id: string }) {
           <div className="head-badges">
             <StatusBadge status={s.status} />
             <DataBadges s={s} />
-            {Object.keys(overrides).length > 0 && (
+            {logic && Object.keys(overrides).length > 0 && (
               <span className="chip chip-override">
                 <Icon name="edit" size={12} /> Manual override
               </span>
@@ -60,6 +62,8 @@ export default function CohortDetail({ id }: { id: string }) {
         <Actions c={c} s={s} />
       </div>
 
+      {logic ? (
+        <>
       <div className={`callout callout-${tone}`}>
         <div className="callout-title">
           {s.status === 'low-signal'
@@ -137,18 +141,95 @@ export default function CohortDetail({ id }: { id: string }) {
         </Section>
       )}
 
-      <Section title="Escalation thread" id="thread">
-        {esc ? (
-          <Thread escalation={esc} as="analyst" />
-        ) : (
-          <p className="muted">No open escalation. Use “Escalate to director” above if this needs a decision beyond the analyst’s authority.</p>
-        )}
-      </Section>
+        </>
+      ) : (
+        <OperateSummary c={c} s={s} tone={tone} />
+      )}
+
+      {(esc || logic) && (
+        <Section title="Escalation thread" id="thread">
+          {esc ? (
+            <Thread escalation={esc} as="analyst" />
+          ) : (
+            <p className="muted">No open escalation. Use “Escalate to director” above if this needs a decision beyond the analyst’s authority.</p>
+          )}
+        </Section>
+      )}
     </div>
   );
 }
 
 /* ------------------------------------------------------------------------ */
+
+const OWNER_PHRASE = { internal: 'on our team', vendor: 'with the vendor', client: 'on the clients' } as const;
+
+/** Operate view: the decision and the handful of facts it rests on. No ratios, bands or maths. */
+function OperateSummary({ c, s, tone }: { c: CohortData; s: CohortScore; tone: string }) {
+  const b = s.bottleneck !== null ? s.stages[s.bottleneck] : null;
+  const slack = fmtSlack(s.projection.slackBd);
+  const lines: Array<{ icon: 'octagon' | 'alert' | 'users' | 'database' | 'clock'; text: string; cls: string }> = [];
+  if (b && b.wip + b.stale > 0) {
+    const who = b.owner === 'vendor' ? `with ${c.vendor}` : OWNER_PHRASE[b.owner];
+    lines.push({
+      icon: b.infeasible ? 'octagon' : 'clock',
+      cls: b.infeasible ? 'red' : 'info',
+      text: b.infeasible
+        ? `${fmtNum(b.wip)} clients are still at ${b.name.toLowerCase()} (${who}), and the steps after it take longer than the time left.`
+        : `${fmtNum(b.wip)} clients are waiting at ${b.name.toLowerCase()}, ${who}.`,
+    });
+  }
+  if (s.atRisk > 0) lines.push({ icon: 'alert', cls: s.tier === 'red' ? 'red' : 'orange', text: `${fmtNum(s.atRisk)} clients cannot be ready by ${fmtBd(c.deadlineBd, true)} at normal speed.` });
+  if (s.stale > 0) lines.push({ icon: 'users', cls: 'info', text: `${fmtNum(s.stale)} clients have gone quiet and need outreach.` });
+  if (s.data.stall) lines.push({ icon: 'database', cls: 'data', text: `Nothing recorded for ${s.data.stallDays} business days. Check the data sync before acting.` });
+  if (s.data.spike) lines.push({ icon: 'database', cls: 'data', text: `${fmtNum(s.data.spikeCount)} completions landed in one day. Confirm the delivery is real.` });
+
+  const title =
+    s.status === 'low-signal'
+      ? 'Too few clients moving to score. Work from the counts.'
+      : s.status === 'complete'
+        ? 'Every client is through. Nothing to do.'
+        : TIER_ACTION[s.tier];
+
+  return (
+    <>
+      <div className={`callout callout-${tone}`}>
+        <div className="callout-title">{title}</div>
+        {lines.length > 0 ? (
+          <ul className="reasons">
+            {lines.map((l, i) => (
+              <li key={i} className={`reason reason-${l.cls}`}>
+                <Icon name={l.icon} size={15} />
+                <span>{l.text}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">Keeping pace, and every client can still make the deadline.</p>
+        )}
+      </div>
+      <div className="tiles tiles-3">
+        <Tile label="Days left" value={`${s.bdRemaining}`} sub={`business days · ${fmtBd(c.deadlineBd, true)}`} tone={s.bdRemaining <= 10 ? 'bad' : undefined} />
+        <Tile
+          label="At risk"
+          value={
+            <>
+              {fmtNum(s.atRisk)}
+              <span className="tile-of"> / {fmtNum(s.open)} open</span>
+            </>
+          }
+          sub={s.atRisk > 0 ? 'cannot make the deadline' : 'all can still make it'}
+          tone={s.atRisk > 0 ? 'bad' : undefined}
+        />
+        <Tile
+          label="Expected finish"
+          value={Number.isFinite(s.projection.finishBd) ? fmtBd(Math.round(s.projection.finishBd)) : '—'}
+          sub={slack.text}
+          tone={slack.tone === 'bad' ? 'bad' : slack.tone === 'good' ? 'good' : undefined}
+        />
+      </div>
+    </>
+  );
+}
 
 function Actions({ c, s }: { c: CohortData; s: CohortScore }) {
   const store = useStore();

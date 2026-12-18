@@ -1,4 +1,4 @@
-/** Minimal inline icon set (24×24, 1.75px stroke). No icon font, no CDN. */
+/** Minimal inline icon set (24×24, 1.5px hairline stroke). No icon font, no CDN. */
 const PATHS: Record<string, string> = {
   queue: 'M4 6h16M4 12h16M4 18h10',
   shield: 'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3zM9 12l2 2 4-4',
@@ -39,7 +39,7 @@ export function Icon({ name, size = 16, className, title }: { name: IconName; si
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.75}
+      strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}

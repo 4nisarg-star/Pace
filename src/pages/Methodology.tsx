@@ -44,6 +44,7 @@ export default function Methodology({ section }: { section?: string }) {
     <div className="page page-doc">
       <div className="page-head">
         <div>
+          <p className="eyebrow">Logic</p>
           <h1>Methodology</h1>
           <p className="lede">
             How the pace score is computed, what changed from the original math handoff, and the stress tests behind each choice. Every table on this page is computed live by the same engine that scores the queue, and the

@@ -5,6 +5,7 @@ import { Empty } from '../ui/components';
 import { fmtNum, relTime } from '../ui/format';
 import { Icon } from '../ui/Icon';
 import { href } from '../ui/router';
+import { useLogic } from '../ui/view';
 
 const DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -17,13 +18,15 @@ export default function Briefs({ id }: { id?: string }) {
   const store = useStore();
   const withBriefs = store.state.escalations.filter((e) => e.brief);
   const current = id ? withBriefs.find((e) => e.id === id) : withBriefs[0];
+  const logic = useLogic();
 
   return (
     <div className="page">
       <div className="page-head">
         <div>
+          <p className="eyebrow">Litigation team</p>
           <h1>Attorney briefs</h1>
-          <p className="lede">What the litigation team sees: a delay summary and a timeframe estimate, never raw operational data or recommended next steps.</p>
+          {logic && <p className="lede">What the litigation team sees: a delay summary and a timeframe estimate, never raw operational data or recommended next steps.</p>}
         </div>
       </div>
       {withBriefs.length === 0 ? (

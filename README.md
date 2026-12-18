@@ -9,8 +9,8 @@
 > Academic project. Every campaign, cohort, vendor and client in the demo is **synthetic**, generated deterministically from a seed. No real case data is used.
 
 <p>
-  <img src="docs/queue-desktop.jpg" alt="Analyst queue: six critical, three behind and three watch cohorts, with a 20% flag rate" width="62%">
-  <img src="docs/cohort-phone.jpg" alt="West Coast cohort on a phone: critical, in its final stretch, with the reasons it was flagged" width="30%">
+  <img src="docs/queue-desktop.jpg" alt="Analyst queue in Operate view: six critical, three behind and three watch cohorts, each with where clients are stuck, days left and clients at risk" width="62%">
+  <img src="docs/cohort-phone.jpg" alt="West Coast cohort on a phone in Operate view: critical, with three plain-language lines on what is wrong" width="30%">
 </p>
 
 ## Key metrics
@@ -25,10 +25,11 @@ All measured on the default demo portfolio (seed 2031). Run `npx vite-node scrip
 | Flag rate predicted by the calibration model | 19.6% (orange or red: 5.0%) |
 | Flag rate across 12 other seeds | mean inside 15–25% (pinned by a test) |
 | Tests | 71 passing (Vitest), covering the engine, the stress tests and the simulator |
-| Production bundle | 79 KB JS + 7 KB CSS, gzipped; no runtime dependencies besides React |
+| Production bundle | 80 KB JS + 9 KB CSS, gzipped; no runtime dependencies besides React |
 
 ## Features
 
+- **Two views, one toggle.** *Operate* (the default) shows only what someone needs to make the call: status, the action, where clients are stuck, days left and who is at risk. *Logic* shows everything behind it: adjusted score and raw pace with 80% bands, urgency factor, per-stage rates, 60-day history, the worked maths, replay and the methodology. The choice is remembered per browser.
 - **Analyst queue.** Flagged cohorts first, most severe at the top. You can filter (flagged, not scored, data alerts, all), search, and sort. Each row shows a 30-day trend line.
 - **Cohort detail.** The page lists in plain English why a cohort was flagged, followed by the score, raw pace with an 80% band, the deadline, clients at risk and a projected finish. Below that are a 60-day score chart, the full pipeline with per-stage pace, and a step-by-step working of the maths for that exact cohort.
 - **Escalation is always human.** Only an analyst can escalate a cohort to the director, and only the director can send it on to legal. Each escalation keeps a thread of notes and the score at the time it was raised.
@@ -36,7 +37,8 @@ All measured on the default demo portfolio (seed 2031). Run `npx vite-node scrip
 - **Manual overrides.** An analyst can set a stage-duration override for one cohort. Overrides are stored separately and never change the historical baseline.
 - **Replay.** A slider at the top rescores the whole portfolio as of any of the last 60 business days, using only the data that had synced by then.
 - **Methodology page.** It covers what changed from the original design and why, the stress-test tables, the calibration model with live sliders, the edge cases, and every parameter. All of it is computed live by the same engine that scores the queue.
-- **Built for phones and print.** On a phone (about 390 px wide) the sidebar becomes a bottom tab bar, tables become cards, and tap targets are at least 44 px. Every status pairs an icon and a word with its colour. Light and dark themes follow the system setting.
+- **Hairline design language.** 1 px rules instead of boxes and shadows, one cobalt accent kept apart from the status colours, monospace caps labels over Space Grotesk titles, outline buttons and underline fields. Light uses the "paper" palette, dark uses "ink", following the system setting.
+- **Built for phones and print.** On a phone (about 390 px wide) the sidebar becomes a bottom tab bar, tables become cards, and tap targets are at least 44 px. Every status pairs an icon and a word with its colour.
 
 ## Architecture
 
@@ -51,7 +53,7 @@ src/
   data/simulate.ts deterministic synthetic portfolio (capacity queues, vendor delays, ghost clients)
   brief/brief.ts   attorney brief drafted from the score
   state/store.tsx  escalations, notes, overrides and reviews (localStorage)
-  ui/ pages/       React views; charts are hand-built SVG
+  ui/ pages/       React views (Operate / Logic); charts are hand-built SVG
 tests/             Vitest suites for the engine, the stress tests and the simulator
 docs/methodology.md  the full write-up: equations, stress tests, thresholds, edge cases
 ```
@@ -71,9 +73,9 @@ How a cohort is scored, in short (full detail in [docs/methodology.md](docs/meth
 
 - **Urgency scales the shortfall, not the score.** In the original design, urgency multiplied the score, so a cohort at 50% pace looked *better* near the deadline (urgency > 1). Now `adjusted = 100 − (100 − pace) × u`, so being behind gets worse as time runs out, and being ahead is never penalised.
 - **Later stages take time off the window.** The original weighted milestones by duration, which made intake look 330% on pace in a cohort that couldn't possibly finish. Subtracting the typical time of every later stage makes "infeasible" an explicit result instead of a number that looks healthy.
-- **Flag only on evidence.** With small cohorts, Poisson noise alone produced 20–40% false alarms. Requiring the whole 80% band to sit below 100 cut that to under 10% in every scenario tested. A cohort with too few expected events is labelled "not enough data" rather than given a score.
-- **Thresholds calibrated against the stated target.** I checked the claimed flag rates analytically. The handoff's thresholds would flag 74.8% of cohorts, not 42%, and the stress-test file's would flag 36.9%, not 19%. With 75/50/35 on the adjusted score, the model predicts 19.6%, and the synthetic portfolio measures 20%.
+- **Flag only on evidence, at a calibrated rate.** With small cohorts, Poisson noise alone produced 20–40% false alarms, so a cohort is flagged only when the whole 80% band sits below 100. Too few expected events gives "not scored", not a guess. Checked analytically, the handoff's thresholds would flag 74.8% of cohorts (not the claimed 42%). With 75/50/35 on the adjusted score the model predicts 19.6%, and the synthetic portfolio measures 20%.
 - **Stale clients are a separate signal.** Ghost clients who never answer intake made intake the "bottleneck" at 0% pace. They are now counted as at risk and called out by name, but they don't drag the pace ratio of clients who are actually moving.
+- **Operate first, logic on demand.** The people acting on a flag need the decision, not the derivation. The default view drops every ratio, band and formula, and turns the engine's reasons into plain sentences ("741 clients are waiting at medical records received, with Meridian Retrieval"). The full working is one click away, so the system stays auditable.
 - **Nothing in the brief tells attorneys what to do.** Briefs are drafted from a template, so every number can be traced back to the score. They are labelled as auto-drafted, and they hold a summary and a timeframe only, as the design requires.
 
 ## Run locally

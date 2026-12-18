@@ -2,12 +2,15 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { StoreProvider } from './state/store';
+import { ViewProvider } from './ui/view';
 import './styles.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <StoreProvider>
-      <App />
-    </StoreProvider>
+    <ViewProvider>
+      <StoreProvider>
+        <App />
+      </StoreProvider>
+    </ViewProvider>
   </StrictMode>,
 );
