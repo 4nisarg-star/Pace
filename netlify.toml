@@ -1,0 +1,13 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Single-page app: hash routing means no rewrites are strictly needed,
+# but keep a fallback so deep links never 404.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
